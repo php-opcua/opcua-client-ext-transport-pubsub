@@ -39,19 +39,10 @@
       "PhpOpcua\\Client\\ExtTransportPubSub\\Tests\\": "tests/"
     }
   },
-  "repositories": [
-    {
-      "type": "path",
-      "url": "../opcua-client",
-      "options": {
-        "symlink": true
-      }
-    }
-  ],
   "require": {
     "php": "^8.2",
     "ext-sockets": "*",
-    "php-opcua/opcua-client": "^4.4@dev|dev-master",
+    "php-opcua/opcua-client": "^4.7",
     "psr/log": "^3.0",
     "psr/event-dispatcher": "^1.0"
   },

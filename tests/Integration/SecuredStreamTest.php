@@ -43,7 +43,6 @@ describe('Secured PubSub stream — Sign mode', function () {
         $publisher = PubSubTestPublisher::secured('127.0.0.1', $port, $security);
         try {
             $subscriber->poll(timeoutMs: 0);
-            usleep(50_000);
             $publisher->sendVariant(100, 1, 7, ['val' => [BuiltinType::Int32, 42]]);
 
             $deadline = microtime(true) + 2.0;
@@ -88,7 +87,6 @@ describe('Secured PubSub stream — Sign mode', function () {
         );
         try {
             $subscriber->poll(timeoutMs: 0);
-            usleep(50_000);
             $publisher->sendVariant(100, 1, 7, ['val' => [BuiltinType::Int32, 999]]);
 
             $deadline = microtime(true) + 2.0;
@@ -131,7 +129,6 @@ describe('Secured PubSub stream — SignAndEncrypt mode', function () {
         $publisher = PubSubTestPublisher::secured('127.0.0.1', $port, $security);
         try {
             $subscriber->poll(timeoutMs: 0);
-            usleep(50_000);
             $publisher->sendVariant(100, 1, 7, [
                 'secret' => [BuiltinType::String, 'topsecret-value'],
                 'counter' => [BuiltinType::UInt32, 12345],

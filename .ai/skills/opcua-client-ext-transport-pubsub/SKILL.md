@@ -1,16 +1,16 @@
 ---
 name: opcua-client-ext-transport-pubsub
-description: Receive OPC UA PubSub (Part 14) telemetry in PHP using php-opcua/opcua-client-ext-transport-pubsub v4.4.0 — the Subscriber role. Listens for UADP or JSON NetworkMessages over UDP unicast/multicast, demuxes them against configured readers on (publisherId, writerGroupId, dataSetWriterId), and delivers decoded DataSetMessages with named fields. Use this skill whenever a task involves OPC UA PubSub, UADP, opc.udp://, multicast telemetry, DataSetReader/DataSetMetaData, PubSub group-key security (SKS), or subscribing to a publisher without a client/server session.
+description: Receive OPC UA PubSub (Part 14) telemetry in PHP using php-opcua/opcua-client-ext-transport-pubsub v4.7.0 — the Subscriber role. Listens for UADP or JSON NetworkMessages over UDP unicast/multicast, demuxes them against configured readers on (publisherId, writerGroupId, dataSetWriterId), and delivers decoded DataSetMessages with named fields. Use this skill whenever a task involves OPC UA PubSub, UADP, opc.udp://, multicast telemetry, DataSetReader/DataSetMetaData, PubSub group-key security (SKS), or subscribing to a publisher without a client/server session.
 license: MIT
-compatibility: Requires PHP >= 8.2, ext-sockets (UDP/multicast), and php-opcua/opcua-client ^4.4. ext-openssl is used (via the core) for Sign / SignAndEncrypt. Pure PHP — no C extensions beyond ext-sockets.
+compatibility: Requires PHP >= 8.2, ext-sockets (UDP/multicast), and php-opcua/opcua-client ^4.7. ext-openssl is used (via the core) for Sign / SignAndEncrypt. Pure PHP — no C extensions beyond ext-sockets.
 metadata:
   package: php-opcua/opcua-client-ext-transport-pubsub
-  version: v4.4.0
+  version: v4.7.0
   ecosystem: php-opcua
   extends: php-opcua/opcua-client
 ---
 
-# php-opcua/opcua-client-ext-transport-pubsub — v4.4.0 skill
+# php-opcua/opcua-client-ext-transport-pubsub — v4.7.0 skill
 
 The **Subscriber** role of OPC UA PubSub (Part 14), in pure PHP, as an optional extension of [`php-opcua/opcua-client`](https://github.com/php-opcua/opcua-client). It receives `NetworkMessage` frames — UADP binary (Part 14 §6.2) or JSON (Part 14 §7.2) — over UDP unicast and IPv4 multicast, matches each `DataSetMessage` against the readers you configure, and hands the decoded fields to your code as typed DTOs. Everything lives under `PhpOpcua\Client\ExtTransportPubSub\*`; the core client is untouched.
 

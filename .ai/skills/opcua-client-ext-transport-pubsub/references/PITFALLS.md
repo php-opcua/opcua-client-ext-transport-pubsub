@@ -48,7 +48,7 @@ Failure signatures and fixes, ordered by how often they bite.
 
 **Cause:** membership joined on `0.0.0.0` (all interfaces) when you needed a specific one, or a firewall blocks the group.
 
-**Fix:** set `UdpOptions::$interface` to the receiving NIC's address. The transport joins via `MCAST_JOIN_GROUP` (legacy `IP_ADD_MEMBERSHIP` fallback). Keep `reuseAddress: true` so several subscribers can share the group/port.
+**Fix:** set `UdpOptions::$interface` to the receiving NIC's address. An interface name also works. The transport joins via `MCAST_JOIN_GROUP`. Keep `reuseAddress: true` so several subscribers can share the group/port.
 
 ## 7. Dropped datagrams under load
 

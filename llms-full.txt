@@ -7,7 +7,7 @@ Repository: https://github.com/php-opcua/opcua-client-ext-transport-pubsub
 Packagist: https://packagist.org/packages/php-opcua/opcua-client-ext-transport-pubsub
 License: MIT
 PHP: >= 8.2
-Dependencies: ext-sockets, php-opcua/opcua-client ^4.4, psr/log ^3.0, psr/event-dispatcher ^1.0 (PSR packages are interface-only, zero runtime code)
+Dependencies: ext-sockets, php-opcua/opcua-client ^4.7, psr/log ^3.0, psr/event-dispatcher ^1.0 (PSR packages are interface-only, zero runtime code)
 
 ---
 
@@ -300,7 +300,11 @@ Rejected payloads raise `PubSubSecurityException` internally; the kernel catches
 use PhpOpcua\Client\ClientBuilder;
 use PhpOpcua\Client\ExtTransportPubSub\Security\SksGroupKeyProvider;
 
-$client = ClientBuilder::create()->connect('opc.tcp://sks.example.com:4840');
+$client = ClientBuilder::create()
+    ->setSecurityPolicy(SecurityPolicy::Basic256Sha256)
+    ->setSecurityMode(SecurityMode::SignAndEncrypt)   // the keys travel on this connection
+    ->setUserCredentials($user, $password)
+    ->connect('opc.tcp://sks.example.com:4840');
 
 $provider = new SksGroupKeyProvider(
     client: $client,
@@ -463,7 +467,7 @@ assert($dispatcher->of(NetworkMessageReceived::class) !== []);
 - PHP >= 8.2 (tested on 8.2, 8.3, 8.4, 8.5)
 - `ext-sockets`
 - `ext-openssl` (transitive via the core)
-- `php-opcua/opcua-client` ^4.4
+- `php-opcua/opcua-client` ^4.7
 - `psr/log` ^3.0, `psr/event-dispatcher` ^1.0
 
 ## 12. License

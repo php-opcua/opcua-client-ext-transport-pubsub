@@ -17,7 +17,7 @@ All four live in `PhpOpcua\Client\ExtTransportPubSub\Exception`.
 | Exception | Extends | Raised when |
 | --- | --- | --- |
 | `PubSubDecodeException` | `RuntimeException` | A NetworkMessage or DataSetMessage cannot be decoded |
-| `PubSubSecurityException` | `RuntimeException` | Signature verification or decryption fails; SKS errors |
+| `PubSubSecurityException` | `RuntimeException` | Verification or decryption fails, a message is less secure than required, a key is missing; SKS errors |
 | `InvalidDataSetReaderException` | `InvalidArgumentException` | A `DataSetReaderConfig` or `DataSetMetaData` is built with invalid values |
 | `UnsupportedTransportException` | `RuntimeException` | A transport cannot be opened or used |
 
@@ -60,7 +60,8 @@ the input rather than catching it at runtime.
 
 Thrown from `PubSubTransportInterface::open()` when a transport cannot be
 opened (e.g. the socket can't bind or join the group). In the kernel this
-surfaces as a [`TransportError`](../api/events.md) event during `open()`.
+surfaces as a [`TransportError`](../api/events.md) event during `open()`, and
+`run()` throws it if no transport at all could be opened.
 
 <!-- @callout variant="info" title="Two failure regimes" -->
 **Per-datagram** problems (`PubSubDecodeException`, verification failures) are

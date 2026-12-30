@@ -70,7 +70,7 @@ Transport open/close/poll emit `TransportOpened` / `TransportClosed` / `Transpor
 
 ## Dependency boundary with the core
 
-- Requires `php-opcua/opcua-client ^4.4`.
+- Requires `php-opcua/opcua-client ^4.7`.
 - Reused core types: `Types\BuiltinType` (field types in metadata), `Encoding\BinaryDecoder`/`BinaryEncoder` (UADP/metadata binary), `OpcUaClientInterface` + `Types\NodeId` (for `DataSetMetaData::fetchFromServer()` and `SksGroupKeyProvider`).
 - The package adds **no** Publisher role and changes nothing in the core — strictly additive under `PhpOpcua\Client\ExtTransportPubSub\*`.
 

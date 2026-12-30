@@ -20,6 +20,8 @@ use PhpOpcua\Client\ExtTransportPubSub\Types\NetworkMessage;
  */
 final class UadpNetworkMessageCodec implements NetworkMessageCodec
 {
+    private const UADP_VERSION = 1;
+
     private const FLAGS_VERSION_MASK = 0x0F;
 
     private const FLAGS_PUBLISHER_ID = 0x10;
@@ -94,6 +96,9 @@ final class UadpNetworkMessageCodec implements NetworkMessageCodec
 
         $flags = $decoder->readByte();
         $version = $flags & self::FLAGS_VERSION_MASK;
+        if ($version !== self::UADP_VERSION) {
+            throw new PubSubDecodeException("UADP NetworkMessage: unsupported version {$version}");
+        }
 
         $ext1 = ($flags & self::FLAGS_EXT1) !== 0 ? $decoder->readByte() : 0;
         $ext2 = ($ext1 & self::EXT1_EXT2) !== 0 ? $decoder->readByte() : 0;
@@ -143,7 +148,14 @@ final class UadpNetworkMessageCodec implements NetworkMessageCodec
             $decoder->readUInt16();
         }
 
-        if (($ext1 & self::EXT1_SECURITY) !== 0) {
+        $secured = ($ext1 & self::EXT1_SECURITY) !== 0;
+        if (! $secured && $this->security !== null && $this->security->mode !== PubSubSecurityMode::None) {
+            throw new PubSubSecurityException(
+                "UADP NetworkMessage: unsecured message received, but {$this->security->mode->name} is required",
+            );
+        }
+
+        if ($secured) {
             $plaintextPayload = $this->unwrapSecurity($payload, $decoder);
             $payloadDecoder = new BinaryDecoder($plaintextPayload);
         } else {
@@ -293,6 +305,13 @@ final class UadpNetworkMessageCodec implements NetworkMessageCodec
         }
 
         $securityFlags = $decoder->readByte();
+        if (($securityFlags & self::SEC_FLAG_SIGNED) === 0) {
+            throw new PubSubSecurityException('UADP NetworkMessage: secured message is not signed');
+        }
+        if ($this->security->mode === PubSubSecurityMode::SignAndEncrypt && ($securityFlags & self::SEC_FLAG_ENCRYPTED) === 0) {
+            throw new PubSubSecurityException('UADP NetworkMessage: message is only signed, but SignAndEncrypt is required');
+        }
+
         $tokenId = $decoder->readUInt32();
         $nonceLength = $decoder->readByte();
         $messageNonce = $decoder->readRawBytes($nonceLength);
@@ -479,8 +498,16 @@ final class UadpNetworkMessageCodec implements NetworkMessageCodec
     ): array {
         $out = [];
         foreach ($dataSetWriterIds as $i => $writerId) {
-            $reader = $this->lookupReader($publisherId, $writerGroupId, $writerId, $readersByKey);
+            $reader = DataSetReaderConfig::match($readersByKey, $publisherId, $writerGroupId, $writerId);
             $metaData = $reader?->dataSetMetaData;
+
+            if ($reader === null && $readersByKey !== []) {
+                if (isset($messageSizes[$i])) {
+                    $decoder->skip($messageSizes[$i]);
+                }
+
+                continue;
+            }
 
             $before = $decoder->getOffset();
             $out[] = $this->dataSetCodec->decode($decoder, $writerId, $metaData);
@@ -495,32 +522,6 @@ final class UadpNetworkMessageCodec implements NetworkMessageCodec
         }
 
         return $out;
-    }
-
-    /**
-     * @param int|string $publisherId
-     * @param int $writerGroupId
-     * @param int $writerId
-     * @param array<string, DataSetReaderConfig> $readersByKey
-     * @return ?DataSetReaderConfig
-     */
-    private function lookupReader(
-        int|string $publisherId,
-        int $writerGroupId,
-        int $writerId,
-        array $readersByKey,
-    ): ?DataSetReaderConfig {
-        $key = (string) $publisherId . '|' . $writerGroupId . '|' . $writerId;
-        if (isset($readersByKey[$key])) {
-            return $readersByKey[$key];
-        }
-
-        $anyGroupKey = (string) $publisherId . '|0|' . $writerId;
-        if (isset($readersByKey[$anyGroupKey])) {
-            return $readersByKey[$anyGroupKey];
-        }
-
-        return null;
     }
 
     /**

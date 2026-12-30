@@ -141,7 +141,7 @@ Implement `PubSubTransportInterface` and pass the instance via `SubscriberBuilde
 - PHP >= 8.2
 - ext-sockets
 - ext-openssl (transitive, required by the core)
-- php-opcua/opcua-client ^4.4
+- php-opcua/opcua-client ^4.7
 - psr/log ^3.0 and psr/event-dispatcher ^1.0 (interface-only)
 
 ## Repository

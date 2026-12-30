@@ -59,7 +59,8 @@ Socket tuning — interface, receive buffer, TTL, `SO_REUSEADDR`. See
 [Transports](./transports.md).
 <!-- @endparam -->
 <!-- @param name="readers" type="list<DataSetReaderConfig>" -->
-The readers to demux against. Datagrams matching no reader are dropped.
+The readers to demux against. Messages matching no reader are dropped; with
+an empty list, every message is delivered.
 <!-- @endparam -->
 <!-- @param name="security" type="?PubSubSecurityOptions" -->
 Group-key security. `null` (default) means `None`. See
@@ -95,7 +96,8 @@ The object returned by the terminals. Four methods:
 
 <!-- @method name="run(): void" returns="void" visibility="public" -->
 Block and poll every transport in round-robin until `stop()` is called.
-The loop for a dedicated worker process.
+The loop for a dedicated worker process. Throws
+`UnsupportedTransportException` if no transport can be opened.
 
 <!-- @method name="poll(int \$timeoutMs): list<DataSetMessage>" returns="list<DataSetMessage>" visibility="public" -->
 Run one bounded polling pass and return the `DataSetMessage`s decoded during

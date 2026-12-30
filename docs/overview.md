@@ -41,7 +41,7 @@ PubSub streams, and it does not change the core `opcua-client`. MQTT / AMQP
 [`PubSubTransportInterface`](./api/transports.md).
 <!-- @endcallout -->
 
-## What ships in v4.4.0
+## What ships
 
 | Component | Status |
 | --- | --- |

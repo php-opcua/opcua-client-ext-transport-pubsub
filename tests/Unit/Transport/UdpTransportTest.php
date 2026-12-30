@@ -16,6 +16,17 @@ function pickFreePort(): int
     return $port;
 }
 
+function loopbackInterfaceName(): string
+{
+    foreach (net_get_interfaces() as $name => $interface) {
+        if (in_array('127.0.0.1', array_column($interface['unicast'] ?? [], 'address'), true)) {
+            return (string) $name;
+        }
+    }
+
+    throw new RuntimeException('No loopback interface');
+}
+
 describe('UdpTransport — endpoint parsing', function () {
 
     it('rejects an endpoint missing port', function () {
@@ -94,6 +105,36 @@ describe('UdpTransport — unicast loopback round-trip', function () {
         $transport->close();
         $transport->close();
 
+        expect($transport->isOpen())->toBeFalse();
+    });
+});
+
+describe('UdpTransport — multicast interface', function () {
+
+    it('receives a group joined on the interface that has the configured address', function () {
+        if (PHP_OS_FAMILY !== 'Linux') {
+            test()->markTestSkipped('Loopback multicast routing is only predictable on Linux');
+        }
+
+        $port = pickFreePort();
+        $transport = new UdpTransport("opc.udp://239.255.77.77:{$port}", new UdpOptions(interface: '127.0.0.1'));
+        $transport->open();
+        try {
+            $sender = socket_create(AF_INET, SOCK_DGRAM, SOL_UDP);
+            socket_set_option($sender, IPPROTO_IP, IP_MULTICAST_IF, loopbackInterfaceName());
+            socket_sendto($sender, 'multicast', 9, 0, '239.255.77.77', $port);
+            socket_close($sender);
+
+            expect($transport->poll(500)?->data)->toBe('multicast');
+        } finally {
+            $transport->close();
+        }
+    });
+
+    it('fails clearly when no interface has the configured address', function () {
+        $transport = new UdpTransport('opc.udp://239.255.77.77:4840', new UdpOptions(interface: '192.0.2.1'));
+
+        expect(fn () => $transport->open())->toThrow(UnsupportedTransportException::class, 'no local interface');
         expect($transport->isOpen())->toBeFalse();
     });
 });

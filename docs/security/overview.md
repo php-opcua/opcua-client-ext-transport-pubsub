@@ -32,6 +32,11 @@ selected by the encrypting-key length) with a counter block derived from the
 key nonce. A datagram that fails verification or decryption is dropped and a
 [`SecurityValidationFailed`](../api/events.md) event fires.
 
+The configured mode is the minimum accepted: with `Sign`, unsecured messages
+are dropped; with `SignAndEncrypt`, messages that are only signed are dropped
+too. Security applies to UADP: combining it with `useJson()` or `setCodec()`
+throws `PubSubSecurityException`.
+
 ## Wiring it up
 
 Pass a `PubSubSecurityOptions` to `listenUdp()` / `listenOn()`:
@@ -125,8 +130,14 @@ How many future keys to request. Default `1`.
 ```php
 use PhpOpcua\Client\ClientBuilder;
 use PhpOpcua\Client\ExtTransportPubSub\Security\SksGroupKeyProvider;
+use PhpOpcua\Client\Security\SecurityMode;
+use PhpOpcua\Client\Security\SecurityPolicy;
 
-$sksClient = ClientBuilder::create()->connect('opc.tcp://sks.plant.local:4840');
+$sksClient = ClientBuilder::create()
+    ->setSecurityPolicy(SecurityPolicy::Basic256Sha256)
+    ->setSecurityMode(SecurityMode::SignAndEncrypt)   // the keys travel on this connection
+    ->setUserCredentials($user, $password)
+    ->connect('opc.tcp://sks.plant.local:4840');
 
 $keyProvider = new SksGroupKeyProvider(
     client: $sksClient,
@@ -135,6 +146,14 @@ $keyProvider = new SksGroupKeyProvider(
 );
 ```
 <!-- @endcode-block -->
+
+## Limits
+
+- **No replay protection.** A captured message can be sent again and is
+  accepted while its key is valid. Check `sequenceNumber` or the timestamps
+  if that matters to your application.
+- **Keys are refreshed only when you call `refresh()`.** Messages secured with
+  a newer key are dropped until then.
 
 See [Rotating keys with an SKS](../recipes/sks-key-rotation.md) for the
 refresh loop.

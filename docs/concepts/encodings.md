@@ -72,7 +72,8 @@ Each `DataSetMessage` declares how its fields are encoded, exposed as the
 With `RawData` there is no type information on the wire — the decoder relies
 entirely on the field order and types in your `DataSetMetaData`. If the
 metadata does not match the publisher's DataSet, decoding will be wrong or
-fail. See [Readers & metadata](../api/readers-and-metadata.md).
+fail. Scalars and one-dimensional arrays are supported, matrices are not.
+See [Readers & metadata](../api/readers-and-metadata.md).
 <!-- @endcallout -->
 
 The decoded `FieldEncoding` is available on every message as

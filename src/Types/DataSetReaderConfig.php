@@ -47,4 +47,33 @@ final readonly class DataSetReaderConfig
     {
         return (string) $this->publisherId . '|' . $this->writerGroupId . '|' . $this->dataSetWriterId;
     }
+
+    /**
+     * Find the reader for a DataSetMessage. Group 0 means "not specified", in the reader as in the
+     * message, and matches any group.
+     *
+     * @param array<string, self> $readersByKey Readers indexed by {@see demuxKey()}.
+     * @param int|string $publisherId
+     * @param int $writerGroupId
+     * @param int $dataSetWriterId
+     * @return ?self
+     */
+    public static function match(array $readersByKey, int|string $publisherId, int $writerGroupId, int $dataSetWriterId): ?self
+    {
+        $reader = $readersByKey[$publisherId . '|' . $writerGroupId . '|' . $dataSetWriterId]
+            ?? $readersByKey[$publisherId . '|0|' . $dataSetWriterId]
+            ?? null;
+
+        if ($reader !== null || $writerGroupId !== 0) {
+            return $reader;
+        }
+
+        foreach ($readersByKey as $candidate) {
+            if ((string) $candidate->publisherId === (string) $publisherId && $candidate->dataSetWriterId === $dataSetWriterId) {
+                return $candidate;
+            }
+        }
+
+        return null;
+    }
 }

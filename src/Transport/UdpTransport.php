@@ -54,6 +54,8 @@ final class UdpTransport implements PubSubTransportInterface
             throw new UnsupportedTransportException('UdpTransport requires ext-sockets');
         }
 
+        $multicastInterface = $this->isMulticast ? $this->multicastInterface() : 0;
+
         $socket = @socket_create(AF_INET, SOCK_DGRAM, SOL_UDP);
         if ($socket === false) {
             throw new UnsupportedTransportException('UdpTransport: socket_create failed: ' . $this->lastSocketError(null));
@@ -70,7 +72,7 @@ final class UdpTransport implements PubSubTransportInterface
             @socket_set_option($socket, SOL_SOCKET, SO_RCVBUF, $this->options->receiveBufferSize);
         }
 
-        $bindAddr = $this->isMulticast ? $this->options->interface : $this->host;
+        $bindAddr = $this->isMulticast ? '0.0.0.0' : $this->host;
         if (@socket_bind($socket, $bindAddr, $this->port) === false) {
             $message = 'UdpTransport: bind failed on ' . $bindAddr . ':' . $this->port . ' — ' . $this->lastSocketError($socket);
             @socket_close($socket);
@@ -81,15 +83,8 @@ final class UdpTransport implements PubSubTransportInterface
         if ($this->isMulticast) {
             $joined = @socket_set_option($socket, IPPROTO_IP, MCAST_JOIN_GROUP, [
                 'group' => $this->host,
-                'interface' => 0,
+                'interface' => $multicastInterface,
             ]);
-
-            if ($joined === false) {
-                $joined = @socket_set_option($socket, IPPROTO_IP, 12, [
-                    'group' => $this->host,
-                    'interface' => $this->options->interface,
-                ]);
-            }
 
             if ($joined === false) {
                 $message = 'UdpTransport: multicast join failed for ' . $this->host . ' — ' . $this->lastSocketError($socket);
@@ -181,6 +176,35 @@ final class UdpTransport implements PubSubTransportInterface
     public function getOptions(): UdpOptions
     {
         return $this->options;
+    }
+
+    /**
+     * The group is joined on an interface name or index, so an address has to be looked up first.
+     *
+     * @return int|string 0 lets the system choose the interface.
+     *
+     * @throws UnsupportedTransportException If no local interface has the configured address.
+     */
+    private function multicastInterface(): int|string
+    {
+        $configured = $this->options->interface;
+        if ($configured === '' || $configured === '0.0.0.0') {
+            return 0;
+        }
+
+        if (filter_var($configured, FILTER_VALIDATE_IP) === false) {
+            return $configured;
+        }
+
+        foreach (net_get_interfaces() ?: [] as $name => $interface) {
+            foreach ($interface['unicast'] ?? [] as $address) {
+                if (($address['address'] ?? null) === $configured) {
+                    return (string) $name;
+                }
+            }
+        }
+
+        throw new UnsupportedTransportException("UdpTransport: no local interface has the address {$configured}");
     }
 
     /**

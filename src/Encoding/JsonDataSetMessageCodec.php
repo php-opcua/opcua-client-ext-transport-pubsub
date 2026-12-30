@@ -87,11 +87,11 @@ final class JsonDataSetMessageCodec
      */
     private function decodeField(mixed $entry): Variant
     {
-        if (! is_array($entry) || ! isset($entry['Type'], $entry['Body'])) {
+        if (! is_array($entry) || ! is_int($entry['Type'] ?? null) || ! array_key_exists('Body', $entry)) {
             throw new PubSubDecodeException('JSON DataSetMessage: each field must be {"Type": int, "Body": value}');
         }
 
-        $type = BuiltinType::tryFrom((int) $entry['Type'])
+        $type = BuiltinType::tryFrom($entry['Type'])
             ?? throw new PubSubDecodeException('JSON DataSetMessage: unknown Type ' . $entry['Type']);
 
         return new Variant($type, $entry['Body']);

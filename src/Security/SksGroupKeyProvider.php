@@ -9,6 +9,7 @@ use PhpOpcua\Client\OpcUaClientInterface;
 use PhpOpcua\Client\Types\BuiltinType;
 use PhpOpcua\Client\Types\NodeId;
 use PhpOpcua\Client\Types\Variant;
+use SensitiveParameter;
 
 /**
  * Group key provider that fetches keys from a Security Key Service via a classic client.
@@ -181,7 +182,7 @@ final class SksGroupKeyProvider implements GroupKeyProviderInterface
      * @return array{0: string, 1: string, 2: string}
      * @throws PubSubSecurityException
      */
-    private function splitKey(mixed $key, array $layout): array
+    private function splitKey(#[SensitiveParameter] mixed $key, array $layout): array
     {
         if (! is_string($key)) {
             throw new PubSubSecurityException('SksGroupKeyProvider: key entry must be a ByteString');

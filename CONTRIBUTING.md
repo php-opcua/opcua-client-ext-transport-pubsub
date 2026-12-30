@@ -14,21 +14,11 @@ If you have any questions or need help getting started, don't hesitate to open a
 - `ext-sockets`
 - `ext-openssl` (transitive, required by the core `opcua-client`)
 - Composer
-- A sibling checkout of `php-opcua/opcua-client` at `../opcua-client` until v4.4 is published on Packagist (`composer.json` declares a path repository pointing at it)
 
 ### Installation
 
 ```bash
 git clone https://github.com/php-opcua/opcua-client-ext-transport-pubsub.git
-cd opcua-client-ext-transport-pubsub
-composer install
-```
-
-If `../opcua-client` is not present, clone it as a sibling first:
-
-```bash
-cd ..
-git clone https://github.com/php-opcua/opcua-client.git
 cd opcua-client-ext-transport-pubsub
 composer install
 ```

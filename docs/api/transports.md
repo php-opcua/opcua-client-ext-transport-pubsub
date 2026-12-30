@@ -33,8 +33,7 @@ Socket tuning. Defaults to `new UdpOptions()`.
 
 On `open()` the transport binds the socket, sets `SO_REUSEADDR` (when
 enabled), applies the receive buffer and TTL, and — for a multicast endpoint —
-joins the group via `MCAST_JOIN_GROUP`, falling back to `IP_ADD_MEMBERSHIP`
-on older stacks. `poll()` reads with a `socket_select` timeout and returns a
+joins the group via `MCAST_JOIN_GROUP`. `poll()` reads with a `socket_select` timeout and returns a
 `ReceivedPayload` (or `null` when nothing arrived in the window).
 
 ## `UdpOptions`
@@ -43,8 +42,9 @@ Readonly tuning struct, all parameters optional:
 
 <!-- @params heading="Constructor" -->
 <!-- @param name="interface" type="string" -->
-Local interface address to bind / join on. Default `'0.0.0.0'` (all
-interfaces). Set to a specific NIC IP to scope multicast membership.
+Interface on which a multicast group is joined: its address or its name.
+Default `'0.0.0.0'`, the interface chosen by the system. An address that no
+local interface has raises `UnsupportedTransportException`.
 <!-- @endparam -->
 <!-- @param name="receiveBufferSize" type="int" -->
 `SO_RCVBUF` in bytes. Default `65536`. Raise it for high-rate publishers to

@@ -1,5 +1,40 @@
 # Changelog
 
+## [v4.7.0] - 2026-12-30
+
+Aligned with `php-opcua/opcua-client` v4.7.0. Requires `^4.7`. **If you use `Sign` or `SignAndEncrypt`, upgrade.**
+
+### Upgrade notes
+
+- Readers now filter, as documented: a message that matches no reader is dropped. With no readers everything is delivered.
+- With `Sign` or `SignAndEncrypt`, less secure messages are dropped.
+- Security options together with `useJson()` or `setCodec()` throw `PubSubSecurityException`. They were ignored.
+- `run()` throws `UnsupportedTransportException` if no transport can be opened.
+- RawData and encrypted messages follow the specification. Messages produced with the codecs of an earlier version of this package are not compatible.
+
+### Security
+
+- With `Sign` or `SignAndEncrypt`, messages without any security were accepted: anyone on the network could inject values. The same held for messages only signed when encryption was required.
+- Security options were silently ignored with `useJson()` and `setCodec()`.
+- An empty signing key was accepted.
+- Keys no longer appear in stack traces.
+
+### Fixed
+
+- Encrypted messages from other implementations were decrypted to garbage: the AES-CTR block counter starts at 1.
+- RawData messages from other implementations could not be decoded: there is no field count on the wire. One-dimensional arrays are now supported.
+- `run()` used a whole CPU core when no transport was open.
+- `UdpOptions::$interface` had no effect or failed on multicast groups. It accepts an address or a name.
+- Messages with an unknown UADP version are rejected.
+- JSON: publisher ids such as `"007"` stay strings, a null `Body` is accepted, a malformed `Type` is rejected.
+
+### Known limits
+
+- No replay protection. Delta frames, keep-alive and chunked messages are not supported. `SksGroupKeyProvider` updates the keys only when `refresh()` is called.
+
+### Tests and CI
+
+- PHP 8.6 added to the matrix, test suite v1.5.5, core installed from Packagist.
 
 ## [v4.4.0] - 2026-06-09 
 

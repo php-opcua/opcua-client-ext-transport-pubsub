@@ -76,6 +76,8 @@ A failed `refresh()` throws `PubSubSecurityException` to **you** — decide expl
 
 ## Threat model notes
 
+- The configured mode is the minimum accepted: unsecured messages, and signed-only ones under `SignAndEncrypt`, are dropped. `useJson()` / `setCodec()` with security throws `PubSubSecurityException`.
+- There is no replay protection: check `sequenceNumber` or timestamps if a repeated message matters.
 - Keys are raw secret bytes shared by the whole group — anyone with them can read (and, for `Sign`, forge) traffic. Scope group membership tightly.
 - The codec reads the provider's keys **per datagram**, so a successful `refresh()` takes effect on the very next message — rotation has no gap and needs no restart.
 - `SignAndEncrypt` protects confidentiality + integrity; `Sign` only integrity (payload is plaintext on the wire).

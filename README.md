@@ -36,7 +36,7 @@ This package extends [`php-opcua/opcua-client`](https://github.com/php-opcua/opc
 - **Configure readers** by `(publisherId, writerGroupId, dataSetWriterId)` and let the kernel demux incoming traffic
 - **React in real time** via PSR-14 events or plain callbacks on every decoded field
 
-All this with `ext-sockets` as the only extension beyond the core's `ext-openssl`, and PHP 8.2 through 8.5 supported on Linux, macOS, and Windows.
+All this with `ext-sockets` as the only extension beyond the core's `ext-openssl`, and PHP 8.2 through 8.6 supported on Linux, macOS, and Windows.
 
 > **Note:** PubSub is a fire-and-forget broadcast paradigm, not a session-oriented protocol. A long-running worker process (ReactPHP, Symfony Messenger, Laravel queue worker, Artisan command, systemd unit) is the natural place to run a `Subscriber`. Short-lived PHP requests cannot sustain a meaningful subscription window.
 
@@ -178,8 +178,14 @@ $subscriber = SubscriberBuilder::create()
 ```php
 use PhpOpcua\Client\ClientBuilder;
 use PhpOpcua\Client\ExtTransportPubSub\Security\SksGroupKeyProvider;
+use PhpOpcua\Client\Security\SecurityMode;
+use PhpOpcua\Client\Security\SecurityPolicy;
 
-$client = ClientBuilder::create()->connect('opc.tcp://sks.example.com:4840');
+$client = ClientBuilder::create()
+    ->setSecurityPolicy(SecurityPolicy::Basic256Sha256)
+    ->setSecurityMode(SecurityMode::SignAndEncrypt)   // the keys travel on this connection
+    ->setUserCredentials($user, $password)
+    ->connect('opc.tcp://sks.example.com:4840');
 
 $provider = new SksGroupKeyProvider($client, securityGroupId: 'line1-ops');
 $provider->refresh();
@@ -264,23 +270,23 @@ The `PubSubTransportInterface` contract is the extension point that keeps the su
 - **Zero runtime dependencies beyond the core** — `ext-sockets` plus the core's `ext-openssl`. Optional PSR-3 logging and PSR-14 events via any compatible implementation.
 - **PHP 8.2+** — runs on any modern PHP.
 - **Native UADP binary** — speaks the OPC UA binary PubSub encoding directly over UDP. No translation layer.
-- **UDP unicast and multicast** — IGMP group join with `MCAST_JOIN_GROUP` plus legacy `IP_ADD_MEMBERSHIP` fallback. TTL, buffer size, and `SO_REUSEADDR` exposed as first-class options.
+- **UDP unicast and multicast** — IGMP group join with `MCAST_JOIN_GROUP`. TTL, buffer size, and `SO_REUSEADDR` exposed as first-class options.
 - **JSON codec included** — the reversible form from Part 14 §7.2, round-trippable without external metadata.
-- **Group-key security** — HMAC-SHA256 signing and AES-256-CBC encryption handled in pure PHP via `ext-openssl`. Pre-shared keys or live rotation from a Security Key Service.
+- **Group-key security** — HMAC-SHA256 signing and AES-CTR encryption handled in pure PHP via `ext-openssl`. Pre-shared keys or live rotation from a Security Key Service.
 - **Metadata any way you like** — PHP arrays, JSON files, `DataSetMetaDataType` XML exports, or a live read from the publishing server.
 - **Typed everywhere** — every DTO uses `public readonly` properties. No arrays, no magic.
-- **Cross-platform** — tested on Linux, macOS, and Windows across PHP 8.2–8.5. No FFI, no COM, no platform-specific APIs beyond `ext-sockets`.
+- **Cross-platform** — tested on Linux, macOS, and Windows across PHP 8.2–8.6. No FFI, no COM, no platform-specific APIs beyond `ext-sockets`.
 - **Does not modify the core** — `ClientBuilder`, `Client`, `ClientKernel`, `OpcUaClientInterface` are untouched.
 
 ## Features
 
 | Feature | What it does |
 |---|---|
-| **UDP Transport** | Unicast and IPv4 multicast with `MCAST_JOIN_GROUP` (legacy fallback), `SO_REUSEADDR`, non-blocking sockets, `socket_select` timeout |
+| **UDP Transport** | Unicast and IPv4 multicast with `MCAST_JOIN_GROUP`, `SO_REUSEADDR`, non-blocking sockets, `socket_select` timeout |
 | **UADP Codec** | Binary PubSub encoding — PublisherId (Byte/UInt16/UInt32/UInt64/String), GroupHeader, PayloadHeader with multiple DataSetMessages, Variant / RawData / DataValue field encodings |
 | **JSON Codec** | Reversible JSON encoding from Part 14 §7.2 (encode + decode, no external metadata required) |
 | **Subscriber Runtime** | Event loop over N transports, demux by `(publisherId, writerGroupId, dataSetWriterId)`, blocking `run()` and non-blocking `poll()` |
-| **Security** | Sign (HMAC-SHA256) and SignAndEncrypt (AES-256-CBC) with pre-shared keys via `StaticGroupKeyProvider` or SKS-backed rotation via `SksGroupKeyProvider` |
+| **Security** | Sign (HMAC-SHA256) and SignAndEncrypt (AES-CTR) with pre-shared keys via `StaticGroupKeyProvider` or SKS-backed rotation via `SksGroupKeyProvider` |
 | **Metadata Loaders** | `DataSetMetaData::fromArray()`, `fromJsonFile()`, `fromXmlFile()`, `fromXmlString()`, `fromBinary()`, `fetchFromServer()` |
 | **PSR-14 Events** | `NetworkMessageReceived`, `DataSetMessageReceived`, `DataSetFieldReceived`, `MessageDecodeError`, `SecurityValidationFailed`, `TransportOpened`, `TransportClosed`, `TransportError` |
 | **PSR-3 Logging** | Any PSR-3 logger plugs in. `NullLogger` by default. |
@@ -307,7 +313,7 @@ Full docs live under [`docs/`](docs/index.md) (published at <https://www.php-opc
 
 ## Testing
 
-Run `./vendor/bin/pest` after `composer install`. Unit tests cover codec round-trips, UDP loopback send/receive, kernel demux, security unwrap, metadata loaders, and SKS key fetching. CI runs on PHP 8.2, 8.3, 8.4, and 8.5 across Linux, macOS, and Windows via GitHub Actions.
+Run `./vendor/bin/pest` after `composer install`. Unit tests cover codec round-trips, UDP loopback send/receive, kernel demux, security unwrap, metadata loaders, and SKS key fetching. CI runs on PHP 8.2, 8.3, 8.4, 8.5, and 8.6 across Linux, macOS, and Windows via GitHub Actions.
 
 ```bash
 ./vendor/bin/pest                                          # everything

@@ -25,7 +25,7 @@ composer require php-opcua/opcua-client-ext-transport-pubsub
 | PHP >= 8.2 | |
 | `ext-sockets` | Used by `UdpTransport` for UDP unicast/multicast |
 | `ext-openssl` | Transitive — required by the core for `Sign` / `SignAndEncrypt` |
-| `php-opcua/opcua-client` ^4.4 | The core client; pulled in automatically |
+| `php-opcua/opcua-client` ^4.7 | The core client; pulled in automatically |
 
 <!-- @callout variant="note" title="ext-sockets" -->
 The UDP transport is built on `ext-sockets` (not stream sockets), so it can

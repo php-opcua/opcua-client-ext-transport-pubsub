@@ -11,6 +11,7 @@ use PhpOpcua\Client\ExtTransportPubSub\Types\DataSetField;
 use PhpOpcua\Client\ExtTransportPubSub\Types\DataSetMessage;
 use PhpOpcua\Client\ExtTransportPubSub\Types\DataSetMetaData;
 use PhpOpcua\Client\ExtTransportPubSub\Types\FieldEncoding;
+use PhpOpcua\Client\ExtTransportPubSub\Types\FieldMetaData;
 use PhpOpcua\Client\Types\Variant;
 
 /**
@@ -160,8 +161,12 @@ final class UadpDataSetMessageCodec
      */
     private function decodeFields(BinaryDecoder $decoder, FieldEncoding $encoding, ?DataSetMetaData $metaData): array
     {
-        $fieldCount = $decoder->readUInt16();
         $metaFields = $metaData?->fields ?? [];
+        if ($encoding === FieldEncoding::RawData) {
+            return $this->decodeRawFields($decoder, $metaFields);
+        }
+
+        $fieldCount = $decoder->readUInt16();
 
         $out = [];
         for ($i = 0; $i < $fieldCount; $i++) {
@@ -169,7 +174,6 @@ final class UadpDataSetMessageCodec
 
             $value = match ($encoding) {
                 FieldEncoding::Variant => $decoder->readVariant(),
-                FieldEncoding::RawData => $this->decodeRawField($decoder, $metaFields[$i] ?? null),
                 FieldEncoding::DataValue => $decoder->readDataValue(),
             };
 
@@ -180,19 +184,70 @@ final class UadpDataSetMessageCodec
     }
 
     /**
+     * RawData carries neither a field count nor types: both come from the metadata (Part 14 §7.2.4.5.5).
+     *
      * @param BinaryDecoder $decoder
-     * @param null|\PhpOpcua\Client\ExtTransportPubSub\Types\FieldMetaData $field
+     * @param list<FieldMetaData> $metaFields
+     * @return list<DataSetField>
+     *
      * @throws PubSubDecodeException
      */
-    private function decodeRawField(BinaryDecoder $decoder, mixed $field): mixed
+    private function decodeRawFields(BinaryDecoder $decoder, array $metaFields): array
     {
-        if ($field === null) {
+        if ($metaFields === []) {
             throw new PubSubDecodeException(
-                'UADP DataSetMessage: RawData encoding requires DataSetMetaData — no metadata matched the incoming field count',
+                'UADP DataSetMessage: RawData encoding requires DataSetMetaData — no reader metadata matched the message',
             );
         }
 
-        return $decoder->readVariantValue($field->builtInType);
+        $out = [];
+        foreach ($metaFields as $field) {
+            $out[] = new DataSetField($field->name, $this->decodeRawField($decoder, $field));
+        }
+
+        return $out;
+    }
+
+    /**
+     * @param BinaryDecoder $decoder
+     * @param FieldMetaData $field
+     * @return mixed
+     *
+     * @throws PubSubDecodeException
+     */
+    private function decodeRawField(BinaryDecoder $decoder, FieldMetaData $field): mixed
+    {
+        if ($field->valueRank < 0) {
+            return $decoder->readVariantValue($field->builtInType);
+        }
+
+        $this->assertOneDimension($field);
+        $count = $decoder->readInt32();
+        if ($count > $decoder->getRemainingLength()) {
+            throw new PubSubDecodeException("UADP DataSetMessage: array length {$count} of field '{$field->name}' exceeds the message");
+        }
+
+        $elements = [];
+        for ($i = 0; $i < $count; $i++) {
+            $elements[] = $decoder->readVariantValue($field->builtInType);
+        }
+
+        return $elements;
+    }
+
+    /**
+     * @param FieldMetaData $field
+     * @return void
+     *
+     * @throws PubSubDecodeException
+     */
+    private function assertOneDimension(FieldMetaData $field): void
+    {
+        if ($field->valueRank > 1) {
+            throw new PubSubDecodeException(
+                "UADP DataSetMessage: RawData field '{$field->name}' has {$field->valueRank} dimensions, only scalars and one-dimensional arrays are supported",
+            );
+        }
     }
 
     /**
@@ -203,7 +258,9 @@ final class UadpDataSetMessageCodec
      */
     private function encodeFields(BinaryEncoder $encoder, DataSetMessage $message, ?DataSetMetaData $metaData): void
     {
-        $encoder->writeUInt16(count($message->fields));
+        if ($message->fieldEncoding !== FieldEncoding::RawData) {
+            $encoder->writeUInt16(count($message->fields));
+        }
         $metaFields = $metaData?->fields ?? [];
 
         foreach ($message->fields as $i => $field) {
@@ -231,10 +288,10 @@ final class UadpDataSetMessageCodec
     /**
      * @param BinaryEncoder $encoder
      * @param mixed $value
-     * @param null|\PhpOpcua\Client\ExtTransportPubSub\Types\FieldMetaData $field
+     * @param ?FieldMetaData $field
      * @throws PubSubDecodeException
      */
-    private function encodeRawField(BinaryEncoder $encoder, mixed $value, mixed $field): void
+    private function encodeRawField(BinaryEncoder $encoder, mixed $value, ?FieldMetaData $field): void
     {
         if ($field === null) {
             throw new PubSubDecodeException(
@@ -242,6 +299,17 @@ final class UadpDataSetMessageCodec
             );
         }
 
-        $encoder->writeVariantValue($field->builtInType, $value);
+        if ($field->valueRank < 0) {
+            $encoder->writeVariantValue($field->builtInType, $value);
+
+            return;
+        }
+
+        $this->assertOneDimension($field);
+        $elements = is_array($value) ? $value : [$value];
+        $encoder->writeInt32(count($elements));
+        foreach ($elements as $element) {
+            $encoder->writeVariantValue($field->builtInType, $element);
+        }
     }
 }

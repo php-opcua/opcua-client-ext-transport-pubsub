@@ -13,17 +13,7 @@ jobs:
     continue-on-error: true
     name: Format check
     steps:
-      - name: Checkout extension
-        uses: actions/checkout@v6
-        with:
-          path: opcua-client-ext-transport-pubsub
-
-      - name: Checkout core (sibling path dependency)
-        uses: actions/checkout@v6
-        with:
-          repository: php-opcua/opcua-client
-          ref: master
-          path: opcua-client
+      - uses: actions/checkout@v6
 
       - name: Setup PHP 8.5
         uses: shivammathur/setup-php@v2
@@ -33,11 +23,9 @@ jobs:
           coverage: none
 
       - name: Install Composer dependencies
-        working-directory: opcua-client-ext-transport-pubsub
         run: composer install --no-interaction --prefer-dist
 
       - name: Check code style
-        working-directory: opcua-client-ext-transport-pubsub
         run: composer format:check
 
   unit:
@@ -48,22 +36,12 @@ jobs:
       fail-fast: false
       matrix:
         os: [ ubuntu-latest, macos-latest, windows-latest ]
-        php-version: [ '8.2', '8.3', '8.4', '8.5' ]
+        php-version: [ '8.2', '8.3', '8.4', '8.5', '8.6' ]
 
     name: Unit — PHP ${{ matrix.php-version }} (${{ matrix.os }})
 
     steps:
-      - name: Checkout extension
-        uses: actions/checkout@v6
-        with:
-          path: opcua-client-ext-transport-pubsub
-
-      - name: Checkout core (sibling path dependency)
-        uses: actions/checkout@v6
-        with:
-          repository: php-opcua/opcua-client
-          ref: master
-          path: opcua-client
+      - uses: actions/checkout@v6
 
       - name: Setup PHP ${{ matrix.php-version }}
         uses: shivammathur/setup-php@v2
@@ -73,11 +51,9 @@ jobs:
           coverage: none
 
       - name: Install Composer dependencies
-        working-directory: opcua-client-ext-transport-pubsub
         run: composer install --no-interaction --prefer-dist
 
       - name: Run unit tests
-        working-directory: opcua-client-ext-transport-pubsub
         run: vendor/bin/pest --exclude-group=integration
 
   integration:
@@ -87,22 +63,12 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        php-version: [ '8.2', '8.3', '8.4', '8.5' ]
+        php-version: [ '8.2', '8.3', '8.4', '8.5', '8.6' ]
 
     name: Integration — PHP ${{ matrix.php-version }}
 
     steps:
-      - name: Checkout extension
-        uses: actions/checkout@v6
-        with:
-          path: opcua-client-ext-transport-pubsub
-
-      - name: Checkout core (sibling path dependency)
-        uses: actions/checkout@v6
-        with:
-          repository: php-opcua/opcua-client
-          ref: master
-          path: opcua-client
+      - uses: actions/checkout@v6
 
       - name: Setup PHP ${{ matrix.php-version }}
         uses: shivammathur/setup-php@v2
@@ -112,12 +78,11 @@ jobs:
           coverage: ${{ matrix.php-version == '8.5' && 'xdebug' || 'none' }}
 
       - name: Install Composer dependencies
-        working-directory: opcua-client-ext-transport-pubsub
         run: composer install --no-interaction --prefer-dist
 
       - name: Start OPC UA test servers + PubSub publisher
         id: opcua
-        uses: php-opcua/uanetstandard-test-suite@v1.5.1
+        uses: php-opcua/uanetstandard-test-suite@v1.5.5
 
       # Give docker0 carrier so the relay's datagrams to host.docker.internal (172.17.0.1) reach the host.
       - name: Keep default bridge (docker0) up for the PubSub relay
@@ -125,19 +90,18 @@ jobs:
           docker run -d --rm --name pubsub-bridge-keepalive --network bridge busybox sleep 1800
           ip -4 addr show docker0 || true
 
-      - name: Run integration tests
-        working-directory: opcua-client-ext-transport-pubsub
+      - name: Run tests
         env:
           OPCUA_CERTS_DIR: ${{ steps.opcua.outputs.certs-dir }}
           # Bind on all interfaces: the relay delivers to 172.17.0.1, not loopback.
           OPCUA_PUBSUB_ENDPOINT: 'opc.udp://0.0.0.0:14850'
-        run: vendor/bin/pest --group=integration --log-junit=results/junit.xml ${{ matrix.php-version == '8.5' && '--coverage-clover=coverage/clover.xml' || '' }}
+        run: vendor/bin/pest --log-junit=results/junit.xml ${{ matrix.php-version == '8.5' && '--coverage-clover=coverage/clover.xml' || '' }}
 
       - name: Upload coverage to Codecov
         if: matrix.php-version == '8.5'
         uses: codecov/codecov-action@v6
         with:
-          files: opcua-client-ext-transport-pubsub/coverage/clover.xml
+          files: coverage/clover.xml
           token: ${{ secrets.CODECOV_TOKEN }}
           fail_ci_if_error: false
 
@@ -145,7 +109,7 @@ jobs:
         if: ${{ !cancelled() }}
         uses: codecov/codecov-action@v6
         with:
-          files: opcua-client-ext-transport-pubsub/results/junit.xml
+          files: results/junit.xml
           token: ${{ secrets.CODECOV_TOKEN }}
           flags: test-results
           disable_search: true

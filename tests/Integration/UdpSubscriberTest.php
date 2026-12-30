@@ -28,7 +28,6 @@ describe('UDP subscriber — UADP round-trip on loopback', function () {
         $publisher = new PubSubTestPublisher('127.0.0.1', $port);
         try {
             $subscriber->poll(timeoutMs: 0);
-            usleep(50_000);
             $publisher->sendVariant(100, 1, 7, [
                 'temperature' => [BuiltinType::Double, 23.5],
                 'online' => [BuiltinType::Boolean, true],
@@ -69,7 +68,6 @@ describe('UDP subscriber — UADP round-trip on loopback', function () {
         $publisher = new PubSubTestPublisher('127.0.0.1', $port);
         try {
             $subscriber->poll(timeoutMs: 0);
-            usleep(50_000);
             $publisher->sendVariant(100, 1, 7, ['temp' => [BuiltinType::Double, 20.0]]);
             $publisher->sendVariant(100, 1, 8, ['rpm' => [BuiltinType::Int32, 1500]]);
 
@@ -107,7 +105,6 @@ describe('UDP subscriber — UADP round-trip on loopback', function () {
         $publisher = new PubSubTestPublisher('127.0.0.1', $port);
         try {
             $subscriber->poll(timeoutMs: 0);
-            usleep(50_000);
             for ($i = 1; $i <= 20; $i++) {
                 $publisher->sendVariant(100, 1, 7, ['counter' => [BuiltinType::UInt32, $i]], $i);
             }
@@ -146,7 +143,6 @@ describe('UDP subscriber — JSON round-trip on loopback', function () {
         $publisher = PubSubTestPublisher::json('127.0.0.1', $port);
         try {
             $subscriber->poll(timeoutMs: 0);
-            usleep(50_000);
             $publisher->sendVariant(100, 1, 7, [
                 'label' => [BuiltinType::String, 'line-alpha'],
             ]);

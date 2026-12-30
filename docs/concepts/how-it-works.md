@@ -78,9 +78,11 @@ The DataSetWriter id within the group.
 <!-- @endparam -->
 <!-- @endparams -->
 
-Datagrams whose triple matches no configured reader are silently ignored —
+Messages whose triple matches no configured reader are silently ignored —
 that is how one multicast group carrying several writers is filtered down to
-the ones you care about.
+the ones you care about. With no readers, everything is delivered. A message
+that does not state its WriterGroup, as is common in JSON, matches readers of
+any group.
 
 ## The runtime
 

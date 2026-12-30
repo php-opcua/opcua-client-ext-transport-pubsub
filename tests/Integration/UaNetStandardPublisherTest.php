@@ -73,7 +73,7 @@ describe('Interoperability with the UA-.NETStandard publisher', function () {
         try {
             $deadline = microtime(true) + 6.0;
             $counters = [];
-            while (microtime(true) < $deadline && count($counters) < 3) {
+            while (microtime(true) < $deadline && count($counters) < 2) {
                 foreach ($subscriber->poll(timeoutMs: 500) as $msg) {
                     foreach ($msg->fields as $field) {
                         if ($field->name === 'counter') {

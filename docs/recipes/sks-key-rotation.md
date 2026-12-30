@@ -29,8 +29,13 @@ use PhpOpcua\Client\ClientBuilder;
 use PhpOpcua\Client\ExtTransportPubSub\Security\PubSubSecurityMode;
 use PhpOpcua\Client\ExtTransportPubSub\Security\PubSubSecurityOptions;
 use PhpOpcua\Client\ExtTransportPubSub\Security\SksGroupKeyProvider;
+use PhpOpcua\Client\Security\SecurityMode;
+use PhpOpcua\Client\Security\SecurityPolicy;
 
 $sksClient = ClientBuilder::create()
+    ->setSecurityPolicy(SecurityPolicy::Basic256Sha256)
+    ->setSecurityMode(SecurityMode::SignAndEncrypt)   // the keys travel on this connection
+    ->setUserCredentials($user, $password)
     ->connect('opc.tcp://sks.plant.local:4840');
 
 $keys = new SksGroupKeyProvider(

@@ -56,7 +56,11 @@ final class JsonNetworkMessageCodec implements NetworkMessageCodec
             }
 
             $writerId = is_int($msg['DataSetWriterId'] ?? null) ? $msg['DataSetWriterId'] : 0;
-            $reader = $this->lookupReader($publisherId, $writerGroupId, $writerId, $readersByKey);
+            $reader = DataSetReaderConfig::match($readersByKey, $publisherId, $writerGroupId, $writerId);
+            if ($reader === null && $readersByKey !== []) {
+                continue;
+            }
+
             $dataSetMessages[] = $this->dataSetCodec->decode($msg, $writerId, $reader?->dataSetMetaData);
         }
 
@@ -94,39 +98,23 @@ final class JsonNetworkMessageCodec implements NetworkMessageCodec
         return json_encode($encoded, JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES);
     }
 
+    /**
+     * @param mixed $value
+     * @return int|string
+     *
+     * @throws PubSubDecodeException
+     */
     private function normalizePublisherId(mixed $value): int|string
     {
-        if (is_string($value) && preg_match('/^-?\d+$/', $value) === 1) {
-            return (int) $value;
+        if (is_string($value)) {
+            return (string) (int) $value === $value ? (int) $value : $value;
         }
 
-        if (is_int($value)) {
-            return $value;
+        if ($value !== null && ! is_int($value)) {
+            throw new PubSubDecodeException('JSON NetworkMessage: PublisherId must be a string or an integer');
         }
 
-        return (string) ($value ?? 0);
-    }
-
-    /**
-     * @param array<string, DataSetReaderConfig> $readersByKey
-     */
-    private function lookupReader(
-        int|string $publisherId,
-        int $writerGroupId,
-        int $writerId,
-        array $readersByKey,
-    ): ?DataSetReaderConfig {
-        $key = (string) $publisherId . '|' . $writerGroupId . '|' . $writerId;
-        if (isset($readersByKey[$key])) {
-            return $readersByKey[$key];
-        }
-
-        $any = (string) $publisherId . '|0|' . $writerId;
-        if (isset($readersByKey[$any])) {
-            return $readersByKey[$any];
-        }
-
-        return null;
+        return $value ?? 0;
     }
 
     private function randomUuid(): string

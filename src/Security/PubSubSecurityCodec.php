@@ -5,12 +5,13 @@ declare(strict_types=1);
 namespace PhpOpcua\Client\ExtTransportPubSub\Security;
 
 use PhpOpcua\Client\ExtTransportPubSub\Exception\PubSubSecurityException;
+use SensitiveParameter;
 
 /**
  * Low-level PubSub security primitives (Part 14 §8).
  *
  * AES-256-CTR payload encryption with counter block
- *   `KeyNonce(4) ‖ MessageNonce(8) ‖ BlockCounter(4, big-endian)`
+ *   `KeyNonce(4) ‖ MessageNonce(8) ‖ BlockCounter(4, big-endian, starting at 1)`
  *
  * HMAC-SHA256 signature over the full NetworkMessage up to the signature
  * bytes (headers + SecurityHeader + payload + optional SecurityFooter).
@@ -27,9 +28,15 @@ final class PubSubSecurityCodec
      * @param string $body
      * @param string $signingKey
      * @return string
+     *
+     * @throws PubSubSecurityException If the signing key is empty.
      */
-    public static function sign(string $body, string $signingKey): string
+    public static function sign(string $body, #[SensitiveParameter] string $signingKey): string
     {
+        if ($signingKey === '') {
+            throw new PubSubSecurityException('The signing key must not be empty');
+        }
+
         return hash_hmac('sha256', $body, $signingKey, binary: true);
     }
 
@@ -39,7 +46,7 @@ final class PubSubSecurityCodec
      * @param string $signingKey
      * @return bool
      */
-    public static function verify(string $body, string $signature, string $signingKey): bool
+    public static function verify(string $body, string $signature, #[SensitiveParameter] string $signingKey): bool
     {
         if (strlen($signature) !== self::SIGNATURE_LENGTH) {
             return false;
@@ -63,6 +70,7 @@ final class PubSubSecurityCodec
         string $plaintext,
         string $keyNonce,
         string $messageNonce,
+        #[SensitiveParameter]
         string $encryptingKey,
     ): string {
         $iv = self::counterIv($keyNonce, $messageNonce);
@@ -96,6 +104,7 @@ final class PubSubSecurityCodec
         string $ciphertext,
         string $keyNonce,
         string $messageNonce,
+        #[SensitiveParameter]
         string $encryptingKey,
     ): string {
         $iv = self::counterIv($keyNonce, $messageNonce);
@@ -137,7 +146,7 @@ final class PubSubSecurityCodec
             );
         }
 
-        return $keyNonce . $messageNonce . "\x00\x00\x00\x00";
+        return $keyNonce . $messageNonce . "\x00\x00\x00\x01";
     }
 
     /**
@@ -146,7 +155,7 @@ final class PubSubSecurityCodec
      *
      * @throws PubSubSecurityException
      */
-    private static function cipherFor(string $encryptingKey): string
+    private static function cipherFor(#[SensitiveParameter] string $encryptingKey): string
     {
         return match (strlen($encryptingKey)) {
             32 => 'aes-256-ctr',

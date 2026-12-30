@@ -7,9 +7,11 @@ namespace PhpOpcua\Client\ExtTransportPubSub;
 use PhpOpcua\Client\ExtTransportPubSub\Encoding\JsonNetworkMessageCodec;
 use PhpOpcua\Client\ExtTransportPubSub\Encoding\NetworkMessageCodec;
 use PhpOpcua\Client\ExtTransportPubSub\Encoding\UadpNetworkMessageCodec;
+use PhpOpcua\Client\ExtTransportPubSub\Exception\PubSubSecurityException;
 use PhpOpcua\Client\ExtTransportPubSub\Kernel\PubSubKernel;
 use PhpOpcua\Client\ExtTransportPubSub\Module\DataSetReaderModule;
 use PhpOpcua\Client\ExtTransportPubSub\Module\PubSubModule;
+use PhpOpcua\Client\ExtTransportPubSub\Security\PubSubSecurityMode;
 use PhpOpcua\Client\ExtTransportPubSub\Security\PubSubSecurityOptions;
 use PhpOpcua\Client\ExtTransportPubSub\Transport\PubSubTransportInterface;
 use PhpOpcua\Client\ExtTransportPubSub\Transport\UdpOptions;
@@ -150,12 +152,21 @@ final class SubscriberBuilder
      * @param list<DataSetReaderConfig> $readers
      * @param ?PubSubSecurityOptions $security
      * @return Subscriber
+     *
+     * @throws PubSubSecurityException If the security options would be ignored by the configured codec.
      */
     private function buildSubscriber(
         array $transports,
         array $readers,
         ?PubSubSecurityOptions $security,
     ): Subscriber {
+        if ($this->codecOverride !== null && $security !== null && $security->mode !== PubSubSecurityMode::None) {
+            throw new PubSubSecurityException(
+                'PubSubSecurityOptions only apply to the default UADP codec: useJson() has no message security, '
+                . 'and a codec given to setCodec() must receive its own security options',
+            );
+        }
+
         $codec = $this->codecOverride ?? new UadpNetworkMessageCodec(security: $security);
         $readerModule = new DataSetReaderModule($readers);
 

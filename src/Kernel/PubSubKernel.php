@@ -14,11 +14,13 @@ use PhpOpcua\Client\ExtTransportPubSub\Event\TransportClosed;
 use PhpOpcua\Client\ExtTransportPubSub\Event\TransportError;
 use PhpOpcua\Client\ExtTransportPubSub\Event\TransportOpened;
 use PhpOpcua\Client\ExtTransportPubSub\Exception\PubSubSecurityException;
+use PhpOpcua\Client\ExtTransportPubSub\Exception\UnsupportedTransportException;
 use PhpOpcua\Client\ExtTransportPubSub\Module\DataSetReaderModule;
 use PhpOpcua\Client\ExtTransportPubSub\Module\PubSubModule;
 use PhpOpcua\Client\ExtTransportPubSub\Transport\PubSubTransportInterface;
 use PhpOpcua\Client\ExtTransportPubSub\Transport\ReceivedPayload;
 use PhpOpcua\Client\ExtTransportPubSub\Types\DataSetMessage;
+use PhpOpcua\Client\ExtTransportPubSub\Types\DataSetReaderConfig;
 use PhpOpcua\Client\ExtTransportPubSub\Types\NetworkMessage;
 use Psr\EventDispatcher\EventDispatcherInterface;
 use Psr\Log\LoggerInterface;
@@ -94,10 +96,19 @@ final class PubSubKernel implements PubSubKernelInterface
 
     /**
      * @return void
+     *
+     * @throws UnsupportedTransportException If no transport can be opened.
      */
     public function run(): void
     {
-        $this->openAll();
+        $openError = $this->openAll();
+        if (! $this->hasOpenTransport()) {
+            throw new UnsupportedTransportException(
+                'PubSubKernel: no transport could be opened' . ($openError === null ? '' : ': ' . $openError->getMessage()),
+                previous: $openError,
+            );
+        }
+
         $this->running = true;
 
         try {
@@ -160,8 +171,23 @@ final class PubSubKernel implements PubSubKernelInterface
         return null;
     }
 
-    private function openAll(): void
+    private function hasOpenTransport(): bool
     {
+        foreach ($this->transports as $transport) {
+            if ($transport->isOpen()) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * @return ?Throwable The last error, null when every transport is open.
+     */
+    private function openAll(): ?Throwable
+    {
+        $lastError = null;
         foreach ($this->transports as $transport) {
             if ($transport->isOpen()) {
                 continue;
@@ -173,8 +199,11 @@ final class PubSubKernel implements PubSubKernelInterface
             } catch (Throwable $e) {
                 $this->logger->error('PubSub transport open failed', ['uri' => $transport->transportUri(), 'error' => $e->getMessage()]);
                 $this->dispatch(new TransportError($e, $transport->transportUri()));
+                $lastError = $e;
             }
         }
+
+        return $lastError;
     }
 
     private function closeAll(): void
@@ -197,6 +226,12 @@ final class PubSubKernel implements PubSubKernelInterface
     {
         $perTransportTimeout = max(1, intdiv($timeoutMs, max(count($this->transports), 1)));
 
+        if (! $this->hasOpenTransport()) {
+            usleep(max($timeoutMs, 1) * 1000);
+
+            return;
+        }
+
         foreach ($this->transports as $transport) {
             if (! $transport->isOpen()) {
                 continue;
@@ -206,6 +241,8 @@ final class PubSubKernel implements PubSubKernelInterface
                 $payload = $transport->poll($perTransportTimeout);
             } catch (Throwable $e) {
                 $this->dispatch(new TransportError($e, $transport->transportUri()));
+                usleep($perTransportTimeout * 1000);
+
                 continue;
             }
 
@@ -242,7 +279,14 @@ final class PubSubKernel implements PubSubKernelInterface
 
     private function dispatchDataSets(NetworkMessage $network, string $transportUri): void
     {
+        $readersByKey = $this->readerModule()?->readersByKey() ?? [];
+
         foreach ($network->dataSetMessages as $dsm) {
+            if ($readersByKey !== []
+                && DataSetReaderConfig::match($readersByKey, $network->publisherId, $network->writerGroupId, $dsm->dataSetWriterId) === null) {
+                continue;
+            }
+
             $this->dispatch(new DataSetMessageReceived($dsm, $transportUri, $network->publisherId, $network->writerGroupId));
 
             foreach ($dsm->fields as $field) {

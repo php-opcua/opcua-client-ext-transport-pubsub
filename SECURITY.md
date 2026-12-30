@@ -33,6 +33,8 @@ OPC UA PubSub is often deployed on industrial networks where messages are visibl
 
 - Use `PubSubSecurityMode::SignAndEncrypt` on any publisher whose data is not considered public.
 - Distribute group keys out of band — never hard-code them in application source.
+- Messages are not protected against replay: a captured message is accepted again while its key is valid. Check the sequence number or the timestamps if that matters.
+- Connect to the Security Key Service with `SecurityMode::SignAndEncrypt`: the keys travel on that connection.
 - Rotate group keys regularly via a Security Key Service (`SksGroupKeyProvider`) rather than long-lived pre-shared keys.
 - Restrict subnet and multicast routing so stray subscribers cannot silently join the stream.
 - Keep PHP, OpenSSL, and the network stack up to date.
